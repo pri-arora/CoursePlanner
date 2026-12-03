@@ -4,3 +4,7 @@ dist
 .env.local
 .DS_Store
 *.tsbuildinfo
+# Real transcripts and other personal fixtures never go in the repo
+*.pdf
+server/transcript/__fixtures__/private/
+.data/

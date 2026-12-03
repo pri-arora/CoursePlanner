@@ -1,8 +1,9 @@
 import { useState } from "react"
-import { CheckCircle2, FileUp, Send } from "lucide-react"
+import { CheckCircle2, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, Input, Label, Select, Textarea } from "@/components/ui/form"
+import { EvaluationUploads } from "@/components/EvaluationUploads"
 import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +40,7 @@ export function Feedback() {
     )
 
   return (
+    <>
     <div className="mx-auto grid max-w-5xl gap-6 px-6 py-10 md:grid-cols-[1fr_320px]">
       <Card>
         <CardHeader>
@@ -152,20 +154,6 @@ export function Feedback() {
       </Card>
 
       <div className="space-y-6">
-        <Card className="bg-violet">
-          <CardHeader>
-            <CardTitle>Upload official evaluations</CardTitle>
-            <CardDescription>
-              PDFs from the UChicago course feedback site. We keep only the numbers and key terms, never the comments word
-              for word.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="neutral" className="w-full">
-              <FileUp /> Choose PDFs
-            </Button>
-          </CardContent>
-        </Card>
         <Card>
           <CardHeader>
             <CardTitle>Who can submit</CardTitle>
@@ -182,5 +170,7 @@ export function Feedback() {
         </Card>
       </div>
     </div>
+    <EvaluationUploads />
+    </>
   )
 }

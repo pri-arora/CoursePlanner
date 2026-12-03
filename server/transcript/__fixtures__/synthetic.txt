@@ -1,0 +1,52 @@
+                                                  Name:        Jordan Q. Example
+                                                  Student ID:  00000000
+                                         Undergraduate
+Date Issued: 01/15/2030                                                    Page 1 of 1
+                      Academic Program History
+Program:          The College
+                  Start Quarter: Autumn 2028
+                  Current Status: Active in Program
+                  Biological Sciences (B.S.)
+                  Specialization in Ecology and Evolution
+                  Linguistics (B.A.)
+                  Creative Writing (Minor)
+                  Interdisciplinary Thing
+                        External Education
+                  Example High School
+                  Springfield, Nowhere
+                  Diploma  2028
+                           Test Credits
+                  Test Credits Applied Toward Bachelor's Degree
+                                                   Earned
+                  AP Calculus BC                    200
+                  AP Chemistry                      100
+                  Totals:                           300
+                   Beginning of Undergraduate Record
+                              Autumn 2028
+Course          Description                                           Attempted  Earned  Grade
+BIOS  20186     Fundamentals of Cell and Molecular Biology                  100     100  B+
+LING  20001     Introduction to Linguistics                                 100     100  A-
+HUMA  19100     Humanities Writing Seminars                                   0       0  P
+SOSC  15100     Power, Identity, and Resistance I                           100       0  W
+                Term GPA:  3.500      Term Totals              300     200
+                Cum GPA:   3.500      Cum Totals               300     200
+                              Winter 2029
+Course          Description                                           Attempted  Earned  Grade
+CHEM  11101     Comprehensive General Chemistry I: Structure and            100     100  A
+                Bonding in Molecules
+ENGL  10200     Reading Poetry                                              100     100  P
+                Term GPA:  4.000      Term Totals              200     200
+                Cum GPA:   3.700      Cum Totals               500     400
+                              Spring 2029
+Course          Description                                           Attempted  Earned  Grade
+BIOS  20187     Fundamentals of Genetics                                    100
+LING  20101     Introduction to Phonetics and Phonology                     100
+                    Honors/Awards
+                     DEAN'S LIST 2028-29
+                    Undergraduate Career Totals
+                    Cumulative GPA:  3.700      Cumulative Totals    700     400
+                              Milestones
+                    Language Competency
+                    Status:     Completed
+                    Program:    Bachelor's Degree
+                         End of Undergraduate
