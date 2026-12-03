@@ -8,7 +8,7 @@ See the [product spec](spec.md).
 ```bash
 npm install
 cp .env.example .env   # add your PostHog project key to turn on analytics
-npm run dev            # web on http://localhost:5173, API on :8787
+npm run dev            # web on http://localhost:5173, API on :8787 (API_PORT=8788 npm run dev to use another API port)
 npm test               # API tests
 ```
 
