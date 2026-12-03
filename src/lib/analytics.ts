@@ -30,9 +30,17 @@ export function initAnalytics() {
  * never free text the student typed (chat, comments, "change this" requests).
  */
 type Events = {
-  signin_started: { method: "uchicago_email" }
+  signin_code_requested: { resend: boolean }
+  signin_code_failed: { reason: string }
+  signin_completed: { is_new_user: boolean }
   profile_saved: { majors: number; minors: number; courses_completed: number; transcript_uploaded: boolean }
   transcript_upload_started: Record<string, never>
+  transcript_parsed: { courses: number; terms: number; programs: number; warnings: number }
+  transcript_parse_failed: { reason: string }
+  transcript_confirmed: { courses: number; edited: number; removed: number }
+  evaluation_upload_started: { files: number }
+  evaluation_parsed: { duplicate: boolean; likert_items: number; has_hours: boolean; key_terms: number; warnings: number }
+  evaluation_rejected: { reason: string }
   plan_generated: { plan_id: string; quarters: number; courses: number }
   plan_switched: { plan_id: string }
   course_cell_opened: { course_id: string; quarter: string; has_flags: boolean }
@@ -56,7 +64,7 @@ export const track = {
   page(route: string) {
     if (analyticsEnabled) posthog.capture("$pageview", { $current_url: window.location.href, route })
   },
-  identify(studentId: string, props: { class_year: number }) {
+  identify(studentId: string, props: { class_year?: number }) {
     // Opaque ID only: no email or name goes to PostHog.
     if (analyticsEnabled) posthog.identify(studentId, props)
   },

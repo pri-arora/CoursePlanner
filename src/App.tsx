@@ -7,10 +7,13 @@ import { Plan } from "@/screens/Plan"
 import { Feedback } from "@/screens/Feedback"
 import { Admin } from "@/screens/Admin"
 import { analyticsEnabled, track } from "@/lib/analytics"
+import { api, type ApiUser } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 const routes = ["signin", "profile", "plan", "feedback", "admin"] as const
 type Route = (typeof routes)[number]
+
+const go = (r: Route) => (window.location.hash = `/${r}`)
 
 function readRoute(): Route {
   const r = window.location.hash.replace(/^#\/?/, "") as Route
@@ -19,6 +22,24 @@ function readRoute(): Route {
 
 export default function App() {
   const [route, setRoute] = useState<Route>(readRoute)
+  // undefined = still checking the session cookie; null = signed out
+  const [user, setUser] = useState<ApiUser | null | undefined>(undefined)
+
+  useEffect(() => {
+    api
+      .me()
+      .then(({ user }) => {
+        setUser(user)
+        track.identify(user.id, {})
+      })
+      .catch(() => setUser(null))
+  }, [])
+
+  // Signed-out students only see the sign-in page; signed-in ones skip it.
+  useEffect(() => {
+    if (user === null && route !== "signin") go("signin")
+    if (user && route === "signin") go("plan")
+  }, [user, route])
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute())
@@ -30,8 +51,7 @@ export default function App() {
     track.page(route)
   }, [route])
 
-  const go = (r: Route) => (window.location.hash = `/${r}`)
-  const signedIn = route !== "signin"
+  const signedIn = Boolean(user)
 
   return (
     <div className="min-h-screen">
@@ -76,9 +96,10 @@ export default function App() {
               <Button
                 variant="neutral"
                 size="sm"
-                onClick={() => {
+                onClick={async () => {
+                  await api.logout().catch(() => {})
                   track.reset()
-                  go("signin")
+                  setUser(null)
                 }}
               >
                 <LogOut /> Sign out
@@ -89,18 +110,22 @@ export default function App() {
       </header>
 
       <main>
-        {route === "signin" && (
+        {user === undefined ? null : !user ? (
           <SignIn
-            onSignedIn={() => {
-              track.identify("student_demo_0001", { class_year: 2029 })
-              go("profile")
+            onSignedIn={(u, isNew) => {
+              track.identify(u.id, {})
+              setUser(u)
+              go(isNew ? "profile" : "plan")
             }}
           />
+        ) : (
+          <>
+            {route === "profile" && <Profile onDone={() => go("plan")} />}
+            {route === "plan" && <Plan />}
+            {route === "feedback" && <Feedback />}
+            {route === "admin" && <Admin />}
+          </>
         )}
-        {route === "profile" && <Profile onDone={() => go("plan")} />}
-        {route === "plan" && <Plan />}
-        {route === "feedback" && <Feedback />}
-        {route === "admin" && <Admin />}
       </main>
     </div>
   )

@@ -1,22 +1,48 @@
-import { useState } from "react"
-import { FileUp, Plus, Sparkles, X } from "lucide-react"
+import { useRef, useState } from "react"
+import { FileUp, Loader2, Plus, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge, Input, Label, Select, Textarea } from "@/components/ui/form"
+import { TranscriptReview } from "@/components/TranscriptReview"
+import { api, ApiError } from "@/lib/api"
 import { track } from "@/lib/analytics"
+import type { ParsedTranscript } from "../../server/transcript/types"
 
-const completedSeed = [
-  { id: "MATH 15100", grade: "A-", verified: true },
-  { id: "MATH 15200", grade: "B+", verified: true },
-  { id: "CMSC 14100", grade: "P", verified: true },
-  { id: "HUMA 11000", grade: "In progress", verified: false },
-]
+type CompletedCourse = { id: string; title?: string; term?: string; grade: string; verified: boolean }
 
 export function Profile({ onDone }: { onDone: () => void }) {
   const [majors, setMajors] = useState(["Economics"])
   const [minors, setMinors] = useState(["Statistics"])
-  const [completed, setCompleted] = useState(completedSeed)
+  const [completed, setCompleted] = useState<CompletedCourse[]>([])
   const [transcript, setTranscript] = useState(false)
+  const [gpa, setGpa] = useState<number | null>(null)
+  const [parsed, setParsed] = useState<ParsedTranscript | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const upload = async (file: File) => {
+    track.event("transcript_upload_started", {})
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const { transcript } = await api.parseTranscript(file)
+      track.event("transcript_parsed", {
+        courses: transcript.courses.length,
+        terms: transcript.terms.length,
+        programs: transcript.programs.length,
+        warnings: transcript.warnings.length,
+      })
+      setParsed(transcript)
+    } catch (e) {
+      const err = e as ApiError
+      track.event("transcript_parse_failed", { reason: err.code ?? "network" })
+      setUploadError(err.message || "Upload failed.")
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ""
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 py-10">
@@ -31,17 +57,48 @@ export function Profile({ onDone }: { onDone: () => void }) {
             <div className="font-heading">Fill this in from your unofficial transcript</div>
             <div className="text-sm">Optional. You'll review everything before it's saved. Needed to submit course feedback.</div>
           </div>
-          <Button
-            variant="neutral"
-            onClick={() => {
-              track.event("transcript_upload_started", {})
-              setTranscript(true)
-            }}
-          >
-            <FileUp /> {transcript ? "Transcript uploaded" : "Upload transcript (PDF)"}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+          />
+          <Button variant="neutral" disabled={uploading} onClick={() => fileRef.current?.click()}>
+            {uploading ? <Loader2 className="animate-spin" /> : <FileUp />}
+            {uploading ? "Reading transcript…" : transcript ? "Upload again" : "Upload transcript (PDF)"}
           </Button>
+          {uploadError && (
+            <p className="w-full rounded-base border-2 border-border bg-bad/40 px-3 py-2 text-sm font-heading">{uploadError}</p>
+          )}
         </CardContent>
       </Card>
+
+      {parsed && (
+        <TranscriptReview
+          transcript={parsed}
+          onCancel={() => setParsed(null)}
+          onConfirm={(courses, t) => {
+            setCompleted((prev) => [
+              ...prev.filter((c) => !c.verified),
+              ...courses.map((c) => ({
+                id: c.code,
+                title: c.title,
+                term: c.term,
+                grade: c.inProgress ? "In progress" : (c.grade ?? "—"),
+                verified: true,
+              })),
+            ])
+            const majorsFound = t.programs.filter((p) => p.kind === "major" || p.kind === "plan").map((p) => p.name)
+            const minorsFound = t.programs.filter((p) => p.kind === "minor").map((p) => p.name)
+            if (majorsFound.length) setMajors(majorsFound)
+            if (minorsFound.length) setMinors(minorsFound)
+            setGpa(t.cumulativeGpa)
+            setTranscript(true)
+            setParsed(null)
+          }}
+        />
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
@@ -111,6 +168,11 @@ export function Profile({ onDone }: { onDone: () => void }) {
       <Card>
         <CardHeader>
           <CardTitle>Courses completed and in progress</CardTitle>
+          {gpa != null && (
+            <CardDescription>
+              Cumulative GPA from transcript: <span className="font-heading">{gpa.toFixed(3)}</span>
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           <div className="overflow-hidden rounded-base border-2 border-border">
@@ -118,21 +180,33 @@ export function Profile({ onDone }: { onDone: () => void }) {
               <thead className="bg-main text-left font-heading">
                 <tr>
                   <th className="border-b-2 border-border px-3 py-2">Course</th>
+                  <th className="border-b-2 border-border px-3 py-2">Term</th>
                   <th className="border-b-2 border-border px-3 py-2">Grade</th>
                   <th className="border-b-2 border-border px-3 py-2">Source</th>
                   <th className="border-b-2 border-border px-3 py-2" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody data-private>
+                {completed.length === 0 && (
+                  <tr className="bg-secondary-background">
+                    <td colSpan={5} className="px-3 py-6 text-center">
+                      No courses yet. Upload your unofficial transcript above, or add them by hand.
+                    </td>
+                  </tr>
+                )}
                 {completed.map((c) => (
-                  <tr key={c.id} className="border-b-2 border-border last:border-0 bg-secondary-background">
-                    <td className="px-3 py-2 font-heading">{c.id}</td>
-                    <td className="px-3 py-2">{c.grade}</td>
+                  <tr key={`${c.id}-${c.term}`} className="border-b-2 border-border last:border-0 bg-secondary-background">
+                    <td className="px-3 py-2">
+                      <div className="font-heading">{c.id}</div>
+                      {c.title && <div className="text-xs">{c.title}</div>}
+                    </td>
+                    <td className="px-3 py-2">{c.term ?? "—"}</td>
+                    <td className="px-3 py-2 font-heading">{c.grade}</td>
                     <td className="px-3 py-2">
                       {c.verified ? <Badge tone="ok">Transcript-verified</Badge> : <Badge>Entered by you</Badge>}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.id}`} onClick={() => setCompleted(completed.filter((x) => x.id !== c.id))}>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.id}`} onClick={() => setCompleted(completed.filter((x) => x !== c))}>
                         <X />
                       </Button>
                     </td>
