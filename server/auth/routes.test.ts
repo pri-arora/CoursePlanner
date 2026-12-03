@@ -116,3 +116,39 @@ describe("sign-in by code", () => {
     expect(b.isNew).toBe(false)
   })
 })
+
+describe("dev mode: accept any code", () => {
+  const devApp = () => {
+    const s = createStore()
+    const a = new Hono()
+    a.route("/auth", authRoutes({ store: s, secret: "x", mailer: async () => {}, acceptAnyCode: true }))
+    const req = (path: string, body: unknown) =>
+      a.request(`/auth${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    return { req }
+  }
+
+  it("signs in with any 6-digit code, even without requesting one", async () => {
+    const { req } = devApp()
+    const res = await req("/verify-code", { email: "dev@uchicago.edu", code: "123456" })
+    expect(res.status).toBe(200)
+    expect(res.headers.get("set-cookie")).toMatch(/cp_session=/)
+  })
+
+  it("tells the client it's in dev mode", async () => {
+    const { req } = devApp()
+    expect(await (await req("/request-code", { email: "dev@uchicago.edu" })).json()).toMatchObject({ devAnyCode: true })
+  })
+
+  it("still requires a @uchicago.edu address and a 6-digit code", async () => {
+    const { req } = devApp()
+    expect((await req("/verify-code", { email: "dev@gmail.com", code: "123456" })).status).toBe(400)
+    expect((await req("/verify-code", { email: "dev@uchicago.edu", code: "12" })).status).toBe(400)
+  })
+
+  it("is off by default", async () => {
+    await post("/request-code", { email: "s@uchicago.edu" })
+    expect(((await (await post("/request-code", { email: "x@uchicago.edu" })).json()) as any).devAnyCode).toBeUndefined()
+    const wrong = sent[0].code === "000000" ? "111111" : "000000"
+    expect((await post("/verify-code", { email: "s@uchicago.edu", code: wrong })).status).toBe(400)
+  })
+})

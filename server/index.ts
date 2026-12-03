@@ -14,11 +14,16 @@ if (!secret) throw new Error("AUTH_SECRET must be set in production")
 
 export const store = createStore()
 
+// DEV ONLY, while real email isn't set up: any 6-digit code signs in.
+// On by default outside production; AUTH_ACCEPT_ANY_CODE=0 turns it off. Never on in production.
+const acceptAnyCode = !prod && process.env.AUTH_ACCEPT_ANY_CODE !== "0"
+if (acceptAnyCode) console.warn("[auth] DEV: any 6-digit code will sign in (set AUTH_ACCEPT_ANY_CODE=0 to require the real code)")
+
 export const app = new Hono().basePath("/api")
 app.use(logger())
 
 app.get("/health", (c) => c.json({ ok: true }))
-app.route("/auth", authRoutes({ store, mailer: createMailer(), secret, secureCookies: prod }))
+app.route("/auth", authRoutes({ store, mailer: createMailer(), secret, secureCookies: prod, acceptAnyCode }))
 app.route("/transcript", transcriptRoutes(store))
 app.route("/evaluations", evaluationRoutes({ store }))
 

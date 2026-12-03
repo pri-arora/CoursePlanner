@@ -29,7 +29,7 @@ const json = (body: unknown): RequestInit => ({
 })
 
 export const api = {
-  requestCode: (email: string) => call<{ ok: true; expiresInSeconds: number }>("/auth/request-code", json({ email })),
+  requestCode: (email: string) => call<{ ok: true; expiresInSeconds: number; devAnyCode?: boolean }>("/auth/request-code", json({ email })),
   verifyCode: (email: string, code: string) => call<{ user: ApiUser; isNew: boolean }>("/auth/verify-code", json({ email, code })),
   me: () => call<{ user: ApiUser }>("/auth/me"),
   parseTranscript: (file: File) => {

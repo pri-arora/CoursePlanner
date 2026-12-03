@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
-import { Hono } from "hono"
+import { Hono, type Context } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import { createMiddleware } from "hono/factory"
 import type { Mailer } from "./email"
@@ -23,10 +23,21 @@ export function normalizeEmail(raw: unknown): string | null {
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
 
-type Deps = { store: Store; mailer: Mailer; secret: string; now?: () => number; secureCookies?: boolean }
+type Deps = {
+  store: Store
+  mailer: Mailer
+  secret: string
+  now?: () => number
+  secureCookies?: boolean
+  /**
+   * DEV ONLY: any 6-digit code signs in (the address must still be @uchicago.edu).
+   * Used while real email isn't set up. index.ts never enables it in production.
+   */
+  acceptAnyCode?: boolean
+}
 type Vars = { Variables: { user: User } }
 
-export function authRoutes({ store, mailer, secret, now = Date.now, secureCookies = false }: Deps) {
+export function authRoutes({ store, mailer, secret, now = Date.now, secureCookies = false, acceptAnyCode = false }: Deps) {
   // HMAC with a server secret, bound to the email, so a leaked store can't be brute-forced offline.
   const hashCode = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
 
@@ -56,7 +67,7 @@ export function authRoutes({ store, mailer, secret, now = Date.now, secureCookie
       store.codes.delete(email)
       return c.json({ error: "send_failed" }, 502)
     }
-    return c.json({ ok: true, expiresInSeconds: CODE_TTL_MS / 1000 })
+    return c.json({ ok: true, expiresInSeconds: CODE_TTL_MS / 1000, ...(acceptAnyCode ? { devAnyCode: true } : {}) })
   })
 
   app.post("/verify-code", async (c) => {
@@ -66,6 +77,10 @@ export function authRoutes({ store, mailer, secret, now = Date.now, secureCookie
     if (!email || !/^\d{6}$/.test(code)) return c.json({ error: "invalid_input" }, 400)
 
     const pending = store.codes.get(email)
+    if (acceptAnyCode) {
+      if (pending) store.codes.set(email, { ...pending, codeHash: "", expiresAt: 0 })
+      return signIn(c, email)
+    }
     if (!pending || pending.codeHash === "" || now() > pending.expiresAt) {
       return c.json({ error: "expired", message: "That code has expired. Request a new one." }, 400)
     }
@@ -82,7 +97,10 @@ export function authRoutes({ store, mailer, secret, now = Date.now, secureCookie
 
     // Single use. Keep sentAt so the resend rate limit still applies.
     store.codes.set(email, { ...pending, codeHash: "", expiresAt: 0 })
+    return signIn(c, email)
+  })
 
+  function signIn(c: Context, email: string) {
     let user = store.users.get(email)
     const isNew = !user
     if (!user) {
@@ -100,7 +118,7 @@ export function authRoutes({ store, mailer, secret, now = Date.now, secureCookie
       maxAge: SESSION_TTL_MS / 1000,
     })
     return c.json({ user: publicUser(user), isNew })
-  })
+  }
 
   app.get("/me", requireUser(store, now), (c) => c.json({ user: publicUser(c.get("user")) }))
 
