@@ -15,12 +15,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: ApiUser, isNew: bool
     <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 lg:grid-cols-[1.2fr_1fr] lg:items-center">
       <div className="space-y-6">
         <span className="inline-block -rotate-2 rounded-base border-2 border-border bg-warn px-3 py-1 text-sm font-heading shadow-shadow">
-          For UChicago College students
+          Student-built · not an official University tool
         </span>
         <h1 className="text-5xl leading-[1.05] font-heading md:text-6xl">
-          Plan every quarter.
+          The course planner for UChicago students,
           <br />
-          <span className="bg-main px-2">Check every prereq.</span>
+          <span className="bg-main px-2 [box-decoration-break:clone]">built by UChicago students.</span>
         </h1>
         <p className="max-w-xl text-lg">
           CoursePlanner builds a multi-quarter course of study from the College Catalog for your entering year, flags
@@ -52,6 +52,7 @@ function SignInCard({ onSignedIn }: { onSignedIn: (user: ApiUser, isNew: boolean
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
+  const [devAnyCode, setDevAnyCode] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
   const valid = UCHICAGO.test(email.trim())
 
@@ -65,7 +66,8 @@ function SignInCard({ onSignedIn }: { onSignedIn: (user: ApiUser, isNew: boolean
     setBusy(true)
     setError(null)
     try {
-      await api.requestCode(email.trim())
+      const res = await api.requestCode(email.trim())
+      setDevAnyCode(Boolean(res.devAnyCode))
       track.event("signin_code_requested", { resend })
       setStep("code")
       setCode("")
@@ -173,6 +175,11 @@ function SignInCard({ onSignedIn }: { onSignedIn: (user: ApiUser, isNew: boolean
                 if (code.length === CODE_LEN && !busy) verify(code)
               }}
             >
+              {devAnyCode && (
+                <p className="rounded-base border-2 border-dashed border-border bg-warn px-3 py-2 text-sm font-heading">
+                  Dev mode: email isn't set up yet, so any 6-digit code signs you in.
+                </p>
+              )}
               <Label htmlFor="code">6-digit code</Label>
               <CodeInput
                 inputRef={codeRef}
